@@ -1,0 +1,407 @@
+﻿Харківський національний університет радіоелектроніки
+Факультет комп’ютерних наук
+Катедра програмної інженерії
+
+
+ЗВІТ
+до лабораторного заняття № 1
+з дисципліни «Операційні системи Unix»
+на тему: «Робота з процесами, сигналами та журналюванням скриптовою мовою програмування Bash»
+
+Виконала
+ст. гр. ПЗПІз-22-1
+Тимченко Єлизавета
+
+Перевірив
+ст. викладач катедри ПІ
+Сокорчук Ігор Петрович
+
+
+Харків 2026
+
+
+1  ІСТОРІЯ ЗМІН
+№
+Дата
+Версія звіту
+Опис змін та виправлень
+1
+26.03.2026
+1.0
+Створено розділи: «Завдання», «Опис Виконаної роботи», «Висновки», «Додатки»
+2
+27.03.2026
+2.0
+Оновлено дані у розділах: «Завдання», «Опис Виконаної роботи», «Висновки», «Додатки»
+
+
+2  ЗАВДАННЯ
+     Необхідно розробити Bash-скрипт, який реалізує взаємодію двох процесів (батьківського та дочірнього) з використанням сигналів та механізмів журналювання.
+     Функціональні вимоги до скрипта
+1. Скрипт повинен мати ім’я:
+     unx-{ім'я_облікового_запису}-lab1.sh
+     Приклад:
+     ~/unx-pzpi-16-9-shukhevych-roman-lab1.sh
+2. Обробка параметрів командного рядка:
+• при використанні ключів -h або --help:
+o виводиться довідкова інформація;
+o завершення роботи з кодом 0;
+• при некоректних параметрах:
+o повідомлення про помилку в stderr;
+o завершення з ненульовим кодом;
+• локалізація:
+o якщо встановлено українську локалізацію - повідомлення українською мовою.
+3. Архітектура процесів:
+     Батьківський процес:
+• працює в інтерактивному режимі;
+• приймає команди користувача;
+• надсилає сигнали дочірньому процесу;
+• періодично перевіряє стан дочірнього процесу;
+• завершує дочірній процес за допомогою сигналу.
+     Дочірній процес:
+• виконується у фоновому режимі;
+• обробляє сигнали від батьківського процесу;
+• надсилає сигнал підтвердження у відповідь;
+• ігнорує сигнали від інших користувачів (крім root);
+• продовжує роботу після завершення батьківського процесу.
+4. Взаємодія процесів:
+• використання сигналів:
+o SIGTERM, SIGUSR1, SIGUSR2, SIGHUP (або інші доцільні);
+• підтвердження отримання сигналів;
+• обробка помилкових ситуацій.
+5. Журналювання
+     Локальний журнал:
+     Файл:
+     ~/log/unx-{ім'я_облікового_запису}-lab1.sh
+     Формат запису:
+     <дата>; <timestamp>; <PID>; <signal_number>; <signal_name>; <description>
+     Приклад:
+     Sat, 21 Mar 2020 17:08:28 +0200; 1584803308; 2351; 15; SIGTERM; Program Termination
+     Вимоги:
+• роздільник: ;
+• формат незалежний від локалізації;
+• ведеться спільний журнал для обох процесів.
+     Системний журнал (syslog):
+     Використання команди:
+     logger
+     Фіксуються події:
+• запуск скрипта;
+• створення дочірнього процесу;
+• завершення процесів;
+• аварійні ситуації.
+     Додаткові вимоги
+• коректна обробка сигналів;
+• уникнення «зомбі-процесів»;
+• перевірка існування процесів;
+• забезпечення відмовостійкості.
+     
+     
+3 ОПИС ВИКОНАНОЇ РОБОТИ
+Розроблено сценарій командної оболонки Bash unx-pzpiz-22-1-tymchenko-yelyzaveta-lab1.sh. Його призначення - реалізувати взаємодію батьківського та дочірнього процесів з використанням сигналів та механізмів журналювання. Скрипт використовує один файл для обох процесів: при звичайному запуску працює як інтерактивний батьківський процес, а при внутрішньому виклику з прапорцем --child - як фоновий дочірній процес.
+На початку скрипта визначено три змінні: тег скрипта, шлях до каталогу журналу та шлях до файлу журналу. Тег використовується як ім'я для команди logger при записі в системний журнал та як складова імені файлу локального журналу.
+Повідомлення для користувача подають залежно від локалізації сеансу: функція is_uk перевіряє змінні оточення LANG та LC_MESSAGES на наявність префікса uk. За результатом цієї перевірки функції msg та err обирають український або англійський текст з пари рядків. Функція msg виводить повідомлення у стандартний потік виводу, а err - у стандартний потік помилок.
+Параметри командного рядка обробляє функція parse_args за допомогою конструкції case: ключі -h та --help виводять довідкову інформацію та завершують роботу з кодом 0; будь-який інший аргумент спричиняє повідомлення про помилку у stderr та завершення з кодом 2; відсутність аргументів запускає інтерактивний режим.
+Журналювання реалізовано двома функціями. Функція log_local дописує рядок у локальний файл ~/log/unx-pzpiz-22-1-tymchenko-yelyzaveta-lab1.sh у форматі з роздільником «;»: дата у форматі RFC 2822, Unix-мітка часу, PID процесу, номер сигналу, ім'я сигналу та опис події. Для стабільного вигляду дати незалежно від мови системи застосовано команду date у фіксованому оточенні LC_ALL=C. Перед записом функція створює каталог журналу, якщо він відсутній. Функція log_syslog дублює ключові події у системний журнал через команду logger з тегом скрипта; помилка запису ігнорується, щоб відсутність syslog не зупиняла роботу. У syslog фіксуються чотири категорії подій: запуск скрипта, створення дочірнього процесу, завершення процесів та аварійні ситуації (зникнення дочірнього процесу, неотримання підтвердження, невдале завершення сигналом SIGTERM).
+Дочірній процес реєструє чотири обробники сигналів через команду trap. При отриманні SIGUSR1 дочірній процес надсилає батькові підтвердження сигналом SIGUSR2 та фіксує подію в обох журналах. При отриманні SIGUSR2 та SIGHUP виконується лише запис у журнали. При отриманні SIGTERM процес записує подію та коректно завершується з кодом 0. Очікування сигналів реалізовано нескінченним циклом, у якому команда sleep запускається у фоновому режимі, а вбудована команда wait чекає її завершення. Такий підхід забезпечує негайну обробку сигналів: згідно з документацією bash, trap-обробник не виконується, поки оболонка чекає завершення зовнішньої foreground-команди, тоді як вбудована команда wait переривається сигналом одразу.
+Батьківський процес запускає дочірній у фоновому режимі командою bash з посиланням на той самий файл скрипта та прапорцем --child. Після запуску виконує disown, щоб дочірній процес не отримав сигнал SIGHUP при завершенні батьківського shell. В інтерактивному циклі читає команди користувача та обробляє їх: usr1 - надсилає SIGUSR1 та очікує підтвердження SIGUSR2 протягом трьох секунд; usr2 - надсилає SIGUSR2; hup - надсилає SIGHUP; term - надсилає SIGTERM, чекає завершення та викликає wait для запобігання утворенню зомбі-процесу; status - перевіряє існування дочірнього процесу через kill -0; quit - завершує батьківський процес, залишаючи дочірній у фоні. Перед кожною командою надсилання сигналу виконується перевірка існування дочірнього процесу, а при виявленні його відсутності повідомлення фіксується і у stderr, і у syslog як аварійна ситуація.
+
+
+4 ВИСНОВКИ
+У ході виконання лабораторної роботи №1 реалізовано сценарій Bash, який задовольняє функціональним вимогам до створення та керування процесами, обробки сигналів, організації міжпроцесної взаємодії та журналювання подій. Скрипт забезпечує взаємодію батьківського та дочірнього процесів за допомогою сигналів SIGUSR1, SIGUSR2, SIGHUP і SIGTERM із підтвердженням отримання. Реалізовано подвійне журналювання: у локальний файл у стандартизованому форматі з роздільником та у системний журнал syslog через команду logger. Передбачено двомовні повідомлення залежно від локалізації, уникнення зомбі-процесів через wait, перевірку існування процесів через kill -0, продовження роботи дочірнього процесу після завершення батьківського за допомогою disown, а також фіксування аварійних ситуацій у syslog. Закріплено практичні навички роботи з trap, фоновими процесами, перенаправленням потоків, механізмами сигналів та засобами системного журналювання в середовищі Unix-подібних операційних систем.
+
+
+ДОДАТОК А
+Відеозапис 
+Відеозапис презентації результатів лабораторної роботи: 
+https://youtu.be/qGlet_j7MyM
+
+
+Хронологічний опис відеозапису:
+0:00 Вступ
+0:15 Довідка
+0:33 Локалізація
+0:45 Помилки параметрів
+1:12 Перегляд процесів
+1:20 Запуск скрипта
+1:30 Надсилання сигналів дочірньому процесу
+1:51 Перегляд локального журналу
+3:23 Перегляд системного журналу
+3:58 Продовження роботи дочірнього процесу при завершенні батьківського
+4:24 Код: початок файла, локалізація, журнал помилок, довідка
+6:03 Код: Дочірній процес
+7:48 Код: Батьківський процес
+10:17 Висновки
+
+
+ДОДАТОК Б
+
+1    #!/usr/bin/env bash
+2  
+3    SCRIPT_TAG="unx-pzpiz-22-1-tymchenko-yelyzaveta-lab1"
+4    LOG_DIR="$HOME/log"
+5    LOG_FILE="$LOG_DIR/$SCRIPT_TAG.sh"
+6  
+7    is_uk() {
+8      case "${LANG:-}" in uk*|UK*) return 0 ;; esac
+9      case "${LC_MESSAGES:-}" in uk*|UK*) return 0 ;; esac
+10     return 1
+11   }
+12 
+13   msg() {
+14     if is_uk; then echo "$1"; else echo "$2"; fi
+15   }
+16 
+17   err() {
+18     if is_uk; then echo "$1" >&2; else echo "$2" >&2; fi
+19   }
+20 
+21   print_help() {
+22     if is_uk; then
+23       cat <<'EOF'
+24   Використання: unx-pzpiz-22-1-tymchenko-yelyzaveta-lab1.sh [-h|--help]
+25 
+26   Команди:
+27     help     — ця довідка
+28     usr1     — надіслати SIGUSR1 дочірньому (очікує підтвердження SIGUSR2)
+29     usr2     — надіслати SIGUSR2 дочірньому
+30     hup      — надіслати SIGHUP дочірньому
+31     term     — завершити дочірній процес (SIGTERM)
+32     status   — перевірити стан дочірнього процесу
+33     quit     — вийти; дочірній процес продовжить роботу
+34   EOF
+35     else
+36       cat <<'EOF'
+37   Usage: unx-pzpiz-22-1-tymchenko-yelyzaveta-lab1.sh [-h|--help]
+38 
+39   Commands:
+40     help     — show this help
+41     usr1     — send SIGUSR1 to child (expects SIGUSR2 ack)
+42     usr2     — send SIGUSR2 to child
+43     hup      — send SIGHUP to child
+44     term     — terminate child with SIGTERM
+45     status   — check child process status
+46     quit     — exit parent; child keeps running
+47   EOF
+48     fi
+49   }
+50 
+51   parse_args() {
+52     case "${1:-}" in
+53       "") return 0 ;;
+54       -h|--help) print_help; exit 0 ;;
+55       *)
+56         err "Помилка: невідомий параметр «$1». Спробуйте -h." \
+57             "Error: unknown argument '$1'. Try -h."
+58         exit 2
+59         ;;
+60     esac
+61   }
+62 
+63   log_local() {
+64     local signum="$1" signame="$2" desc="$3" pid="${4:-$$}"
+65     mkdir -p "$LOG_DIR"
+66     printf '%s; %s; %s; %s; %s; %s\n' \
+67       "$(LC_ALL=C date -R)" "$(date +%s)" "$pid" "$signum" "$signame" "$desc" \
+68       >> "$LOG_FILE"
+69   }
+70 
+71   log_syslog() {
+72     logger -t "$SCRIPT_TAG" -- "$1" 2>/dev/null || true
+73   }
+74 
+75   child_main() {
+76     local parent_pid="$1"
+77     local my_pid=$$
+78 
+79     mkdir -p "$LOG_DIR"
+80 
+81     trap 'on_child_usr1' USR1
+82     trap 'on_child_usr2' USR2
+83     trap 'on_child_hup'  HUP
+84     trap 'on_child_term' TERM
+85 
+86     on_child_usr1() {
+87       kill -USR2 "$parent_pid" 2>/dev/null || true
+88       log_local 10 SIGUSR1 "Child received SIGUSR1, sent ack to parent" "$my_pid"
+89       log_syslog "child $my_pid: received SIGUSR1, sent SIGUSR2 ack"
+90     }
+91 
+92     on_child_usr2() {
+93       log_local 12 SIGUSR2 "Child received SIGUSR2" "$my_pid"
+94       log_syslog "child $my_pid: received SIGUSR2"
+95     }
+96 
+97     on_child_hup() {
+98       log_local 1 SIGHUP "Child received SIGHUP" "$my_pid"
+99       log_syslog "child $my_pid: received SIGHUP"
+100    }
+101
+102    on_child_term() {
+103      log_local 15 SIGTERM "Child terminating on SIGTERM" "$my_pid"
+104      log_syslog "child $my_pid: exiting on SIGTERM"
+105      exit 0
+106    }
+107
+108    log_local 0 START "Child started, parent PID=$parent_pid" "$my_pid"
+109    log_syslog "child $my_pid: started, parent=$parent_pid"
+110
+111    while true; do
+112      sleep 30 &
+113      wait $! 2>/dev/null || true
+114    done
+115  }
+116
+117  ack_received=0
+118
+119  on_parent_usr2() {
+120    ack_received=1
+121  }
+122
+123  parent_main() {
+124    local my_pid=$$
+125    mkdir -p "$LOG_DIR"
+126
+127    log_local 0 START "Parent started" "$my_pid"
+128    log_syslog "parent $my_pid: started"
+129
+130    bash "$0" --child "$my_pid" &
+131    local child_pid=$!
+132
+133    disown "$child_pid" 2>/dev/null || true
+134
+135    sleep 0.5 2>/dev/null || sleep 1
+136
+137    log_local 0 CHILD "Spawned child PID=$child_pid" "$my_pid"
+138    log_syslog "parent $my_pid: spawned child $child_pid"
+139
+140    trap 'on_parent_usr2' USR2
+141
+142    msg "Дочірній процес PID=$child_pid. Введіть help для команд." \
+143        "Child PID=$child_pid. Type help for commands."
+144
+145    while read -r -p 'lab1> ' cmd; do
+146      cmd="${cmd// /}"
+147
+148      case "$cmd" in
+149        ''|'#'*) continue ;;
+150
+151        help|'?')
+152          print_help
+153          ;;
+154
+155        usr1)
+156          if ! kill -0 "$child_pid" 2>/dev/null; then
+157            err "Дочірній процес не існує." "Child process does not exist."
+158            log_syslog "parent $my_pid: EMERGENCY child $child_pid not found (usr1)"
+159            continue
+160          fi
+161          ack_received=0
+162          log_local 10 SIGUSR1 "Parent sends SIGUSR1 to child $child_pid" "$my_pid"
+163          kill -USR1 "$child_pid"
+164          log_syslog "parent $my_pid: sent SIGUSR1 to $child_pid"
+165
+166          local i=0
+167          while [ "$ack_received" -eq 0 ] && [ "$i" -lt 30 ]; do
+168            sleep 0.1
+169            i=$((i + 1))
+170          done
+171
+172          if [ "$ack_received" -eq 1 ]; then
+173            msg "Отримано підтвердження (SIGUSR2) від дочірнього." \
+174                "Acknowledgement (SIGUSR2) received from child."
+175            log_local 12 SIGUSR2 "Parent received ack from child" "$my_pid"
+176          else
+177            msg "Підтвердження не отримано за 3 с." \
+178                "No ack received within 3s."
+179            log_syslog "parent $my_pid: WARNING no SIGUSR2 ack from child $child_pid within 3s"
+180          fi
+181          ;;
+182
+183        usr2)
+184          if ! kill -0 "$child_pid" 2>/dev/null; then
+185            err "Дочірній процес не існує." "Child process does not exist."
+186            log_syslog "parent $my_pid: EMERGENCY child $child_pid not found (usr2)"
+187            continue
+188          fi
+189          log_local 12 SIGUSR2 "Parent sends SIGUSR2 to child $child_pid" "$my_pid"
+190          kill -USR2 "$child_pid"
+191          log_syslog "parent $my_pid: sent SIGUSR2 to $child_pid"
+192          ;;
+193
+194        hup)
+195          if ! kill -0 "$child_pid" 2>/dev/null; then
+196            err "Дочірній процес не існує." "Child process does not exist."
+197            log_syslog "parent $my_pid: EMERGENCY child $child_pid not found (hup)"
+198            continue
+199          fi
+200          log_local 1 SIGHUP "Parent sends SIGHUP to child $child_pid" "$my_pid"
+201          kill -HUP "$child_pid"
+202          log_syslog "parent $my_pid: sent SIGHUP to $child_pid"
+203          ;;
+204
+205        term)
+206          if ! kill -0 "$child_pid" 2>/dev/null; then
+207            err "Дочірній процес не існує." "Child process does not exist."
+208            log_syslog "parent $my_pid: EMERGENCY child $child_pid not found (term)"
+209            continue
+210          fi
+211          log_local 15 SIGTERM "Parent sends SIGTERM to child $child_pid" "$my_pid"
+212          log_syslog "parent $my_pid: sending SIGTERM to $child_pid"
+213          kill -TERM "$child_pid"
+214
+215          sleep 2
+216          if kill -0 "$child_pid" 2>/dev/null; then
+217            err "Дочірній процес $child_pid не завершився після SIGTERM (ще працює)." \
+218                "Child process $child_pid did not terminate after SIGTERM (still running)."
+219            log_syslog "parent $my_pid: EMERGENCY child $child_pid still running after SIGTERM"
+220          else
+221            wait "$child_pid" 2>/dev/null || true
+222            msg "Дочірній процес завершено." "Child process terminated."
+223            log_local 15 SIGTERM "Child $child_pid exited" "$my_pid"
+224            log_syslog "parent $my_pid: child $child_pid terminated"
+225          fi
+226          ;;
+227
+228        status)
+229          if kill -0 "$child_pid" 2>/dev/null; then
+230            msg "Дочірній процес $child_pid працює." \
+231                "Child process $child_pid is alive."
+232          else
+233            msg "Дочірній процес $child_pid не існує." \
+234                "Child process $child_pid is not running."
+235          fi
+236          ;;
+237
+238        quit|exit-parent)
+239          if kill -0 "$child_pid" 2>/dev/null; then
+240            log_local 0 EXIT "Parent exiting, child $child_pid continues" "$my_pid"
+241            log_syslog "parent $my_pid: exiting, child $child_pid continues"
+242            msg "Вихід. Дочірній процес $child_pid залишається у фоні." \
+243                "Exiting. Child process $child_pid continues in background."
+244          else
+245            log_local 0 EXIT "Parent exiting, child $child_pid already terminated" "$my_pid"
+246            log_syslog "parent $my_pid: exiting, child $child_pid already terminated"
+247            msg "Вихід. Дочірній процес $child_pid вже завершений." \
+248                "Exiting. Child process $child_pid has already terminated."
+249          fi
+250          exit 0
+251          ;;
+252
+253        *)
+254          err "Невідома команда: $cmd. Спробуйте help." \
+255              "Unknown command: $cmd. Try help."
+256          ;;
+257      esac
+258    done
+259
+260    log_local 0 EXIT "Parent: stdin closed" "$my_pid"
+261    log_syslog "parent $my_pid: stdin closed, exiting"
+262  }
+263
+264  if [ "${1:-}" = "--child" ]; then
+265    child_main "$2"
+266    exit 0
+267  fi
+268
+269  parse_args "$@"
+270  parent_main
